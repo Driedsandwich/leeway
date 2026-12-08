@@ -91,3 +91,9 @@ The prototype targets relevant WCAG 2.2 AA criteria for contrast, focus, drag al
 ## Model tests
 
 From this directory, run `node tests/model.test.mjs`. The tests use Node's built-in test runner. They cover the demo, buffer placement, collision chains in both directions, the left edge, exact fit and overflow, the free-time bracket range, swapping, and input immutability.
+
+## About this project
+
+Leeway was made by one student for the Taskforge hackathon on Devpost, during the event period. No code from earlier projects was reused. The work had extensive AI assistance: Anthropic Claude, OpenAI Codex, and Google Gemini were used to generate and compare ideas, draw mockups, write and review code, and draft text. I chose the direction and checked the results. The sample plans are made up, and the planner has not yet been tried with the students it is meant for.
+
+Licensed under the MIT License (see `LICENSE`).
