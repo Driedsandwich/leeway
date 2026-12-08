@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A visual four-hour planner that keeps preparation, travel, and rest attached to your plans.">
+  <title>Visual time planner</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="model.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to planner</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="product-name"></span></div>
+      <nav class="view-switch" aria-label="Planner views">
+        <button id="show-compare" type="button" aria-controls="compare" aria-current="page">Compare</button>
+        <button id="show-rearrange" type="button" aria-controls="rearrange">Rearrange</button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" class="shell" tabindex="-1">
+    <section id="compare" aria-labelledby="compare-heading">
+      <div class="page-heading">
+        <div>
+          <h1 id="compare-heading" tabindex="-1">Does it all fit?</h1>
+          <p>See how preparation, travel, and rest change what fits in your day.</p>
+        </div>
+        <div class="settings">
+          <label class="setting"><input type="checkbox" class="clock-times"> Show clock times</label>
+        </div>
+      </div>
+
+      <div class="comparison">
+        <article class="card calendar-card" aria-labelledby="calendar-heading">
+          <header class="card-heading">
+            <span class="card-icon calendar-icon" aria-hidden="true"></span>
+            <h2 id="calendar-heading">Before <span>— your calendar</span></h2>
+          </header>
+          <ol id="calendar-list" class="calendar-list" role="list"></ol>
+        </article>
+        <article class="card comparison-ruler" aria-labelledby="after-heading">
+          <header class="card-heading">
+            <span class="card-icon ruler-icon" aria-hidden="true"></span>
+            <h2 id="after-heading">After <span>— on the ruler</span></h2>
+          </header>
+          <div class="compare-ruler-content">
+            <p class="ruler-title">Next four hours</p>
+            <div id="compare-ruler"></div>
+            <p id="compare-caption" class="ruler-caption">The last block runs past the end.</p>
+            <ul class="legend" role="list" aria-label="Ruler legend">
+              <li><span class="swatch" aria-hidden="true"></span> Activity</li>
+              <li><span class="swatch hatch" aria-hidden="true"></span> Time before and after</li>
+            </ul>
+          </div>
+        </article>
+      </div>
+
+      <div class="compare-bottom">
+        <div id="compare-fit" class="fit"></div>
+        <button id="fix-it" class="button primary" type="button">Fix it on the ruler <span aria-hidden="true">→</span></button>
+      </div>
+    </section>
+
+    <section id="rearrange" aria-labelledby="rearrange-heading" hidden>
+      <div class="page-heading">
+        <div>
+          <h1 id="rearrange-heading" tabindex="-1">Make it fit.</h1>
+          <p>Move a block to close a gap. The time before and after moves with it.</p>
+        </div>
+        <div class="settings">
+          <label class="setting"><input type="checkbox" class="clock-times"> Show clock times</label>
+          <label class="setting"><input id="live-clock" type="checkbox"> Live clock</label>
+        </div>
+      </div>
+
+      <section class="card workbench" aria-labelledby="workbench-heading">
+        <div class="workbench-header">
+          <div>
+            <h2 id="workbench-heading">Time ruler</h2>
+            <p>Drag a block, or select it and use Earlier or Later. Use the arrow keys to move a focused block. Hold Shift for a bigger move. Press Enter for details.</p>
+          </div>
+          <div class="actions">
+            <button id="add-block" class="button primary" type="button"><span aria-hidden="true">+</span> Add block</button>
+            <button id="reset-demo" class="button secondary" type="button">Reset demo</button>
+          </div>
+        </div>
+        <p id="scroll-hint" class="scroll-hint" hidden>Scroll sideways to see the full ruler.</p>
+        <div class="ruler-scroll" id="ruler-scroll" tabindex="0" role="region" aria-label="Scrollable time ruler">
+          <div id="edit-ruler"></div>
+        </div>
+        <div class="workbench-footer">
+          <div id="edit-fit" class="fit"></div>
+          <ul class="legend" role="list" aria-label="Ruler legend">
+            <li><span class="swatch" aria-hidden="true"></span> Activity</li>
+            <li><span class="swatch hatch" aria-hidden="true"></span> Time before and after</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="selection" id="selection" aria-labelledby="selected-name" hidden>
+        <div class="selection-header">
+          <p>Selected block</p>
+          <h2 id="selected-name"></h2>
+        </div>
+        <div class="selection-actions">
+          <div class="actions">
+            <button id="earlier" class="button secondary" type="button"><span aria-hidden="true">←</span> Earlier</button>
+            <button id="later" class="button secondary" type="button">Later <span aria-hidden="true">→</span></button>
+            <button id="edit-block" class="button secondary" type="button" aria-haspopup="dialog">Edit details</button>
+          </div>
+          <details id="order-controls">
+            <summary>Change block order</summary>
+            <div class="actions">
+              <button id="place-before" class="button secondary" type="button">Place before previous</button>
+              <button id="place-after" class="button secondary" type="button">Place after next</button>
+            </div>
+          </details>
+        </div>
+      </section>
+      <p id="storage-note" class="storage-note" role="status" hidden>Changes are available for this visit. This browser could not save them for next time.</p>
+    </section>
+  </main>
+
+  <div id="announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <dialog id="block-dialog" aria-labelledby="dialog-heading">
+    <form id="block-form">
+      <h2 id="dialog-heading">Block details</h2>
+      <div class="form-fields">
+        <label>Block name <input id="block-name" name="name" type="text" maxlength="60" required autofocus></label>
+        <label>Block length
+          <select name="length"><option value="short">Short</option><option value="regular">Regular</option><option value="long">Long</option></select>
+        </label>
+        <label>Time before
+          <select name="before"><option value="short">Short</option><option value="regular">Regular</option><option value="long">Long</option></select>
+        </label>
+        <label>Time after
+          <select name="after"><option value="short">Short</option><option value="regular">Regular</option><option value="long">Long</option></select>
+        </label>
+      </div>
+      <div class="dialog-actions">
+        <button id="delete-block" class="button secondary" type="button">Delete block</button>
+        <div class="actions">
+          <button id="cancel-edit" class="button secondary" type="button">Cancel</button>
+          <button id="save-block" class="button primary" type="submit">Save block</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
