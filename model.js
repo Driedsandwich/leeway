@@ -87,10 +87,24 @@ const PlannerModel = (() => {
     };
   }
 
+  // With all blocks in order and within the window, prefer the gap at the end.
+  function findFreeTime(blocks) {
+    let end = 0;
+    let largestGap = null;
+    for (const block of blocks) {
+      const gap = block.start - end;
+      if (gap > (largestGap ? largestGap.end - largestGap.start : 0)) {
+        largestGap = { start: end, end: block.start };
+      }
+      end = blockEnd(block);
+    }
+    return end < WINDOW_MINUTES ? { start: end, end: WINDOW_MINUTES } : largestGap;
+  }
+
   return {
     WINDOW_MINUTES, DEMO_START, SMALL_STEP, LARGE_STEP, LENGTHS, BUFFERS,
     demoBlocks, blockLength, blockEnd, arrangeBlocks, moveBlock, swapBlock,
-    fitsOnRuler, summarizeBlocks,
+    fitsOnRuler, summarizeBlocks, findFreeTime,
   };
 })();
 

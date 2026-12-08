@@ -38,36 +38,33 @@
   <main id="main-content" class="shell" tabindex="-1">
     <section id="compare" aria-labelledby="compare-heading">
       <div class="page-heading">
-        <div>
-          <h1 id="compare-heading" tabindex="-1">Does it all fit?</h1>
-          <p>See how preparation, travel, and rest change what fits in your day.</p>
-        </div>
-        <div class="settings">
-          <label class="setting"><input type="checkbox" class="clock-times"> Show clock times</label>
-        </div>
+        <h1 id="compare-heading" tabindex="-1">Does it all fit?</h1>
+        <p>See how preparation, travel, and rest change what fits in your day.</p>
       </div>
 
       <div class="comparison">
         <article class="card calendar-card" aria-labelledby="calendar-heading">
           <header class="card-heading">
             <span class="card-icon calendar-icon" aria-hidden="true"></span>
-            <h2 id="calendar-heading">Before <span>— your calendar</span></h2>
+            <h2 id="calendar-heading">On paper — your calendar</h2>
           </header>
-          <ol id="calendar-list" class="calendar-list" role="list"></ol>
-          <p class="calendar-caption">Looks fine on paper?</p>
+          <div class="compare-card-content">
+            <h3 class="conclusion">Looks like it fits</h3>
+            <ol id="calendar-list" class="calendar-list" role="list"></ol>
+          </div>
         </article>
-        <article class="card comparison-ruler" aria-labelledby="after-heading">
+        <article class="card comparison-ruler" aria-labelledby="ruler-heading">
           <header class="card-heading">
             <span class="card-icon ruler-icon" aria-hidden="true"></span>
-            <h2 id="after-heading">After <span>— on the ruler</span></h2>
+            <h2 id="ruler-heading">On the ruler — with leeway</h2>
+            <label class="setting"><input type="checkbox" class="clock-times"> Show clock times</label>
           </header>
-          <div class="compare-ruler-content">
-            <p class="ruler-title">Next four hours</p>
+          <div class="compare-card-content">
+            <h3 id="compare-conclusion" class="conclusion"></h3>
+            <p id="compare-caption" class="ruler-caption" hidden></p>
             <div id="compare-ruler"></div>
-            <p id="compare-caption" class="ruler-caption">The last block runs past the end.</p>
             <ul class="legend" role="list" aria-label="Ruler legend">
-              <li><span class="swatch" aria-hidden="true"></span> Activity</li>
-              <li><span class="swatch hatch" aria-hidden="true"></span> Time before and after</li>
+              <li><span class="swatch hatch" aria-hidden="true"></span> Prep · travel · rest</li>
             </ul>
           </div>
         </article>
@@ -75,31 +72,35 @@
 
       <div class="compare-bottom">
         <div id="compare-fit" class="fit"></div>
-        <button id="fix-it" class="button primary" type="button">Fix it on the ruler <span aria-hidden="true">→</span></button>
+        <button id="fix-it" class="button primary" type="button"><span id="fix-it-label">Fix it on the ruler</span> <span aria-hidden="true">→</span></button>
       </div>
     </section>
 
     <section id="rearrange" aria-labelledby="rearrange-heading" hidden>
       <div class="page-heading">
-        <div>
-          <h1 id="rearrange-heading" tabindex="-1">Make it fit.</h1>
-          <p>Move a block to close a gap. The time before and after moves with it.</p>
-        </div>
-        <div class="settings">
-          <label class="setting"><input type="checkbox" class="clock-times"> Show clock times</label>
-          <label class="setting"><input id="live-clock" type="checkbox"> Live clock</label>
-        </div>
+        <h1 id="rearrange-heading" tabindex="-1">Make it fit.</h1>
+        <p>Move a block to close a gap. The time before and after moves with it.</p>
       </div>
 
       <section class="card workbench" aria-labelledby="workbench-heading">
         <div class="workbench-header">
           <div>
             <h2 id="workbench-heading">Time ruler</h2>
-            <p>Drag a block, or select it and use Earlier or Later. Use the arrow keys to move a focused block. Hold Shift for a bigger move. Press Enter for details.</p>
+            <ul class="ruler-instructions">
+              <li>Drag or Tab to pick a block</li>
+              <li><span aria-hidden="true">← →</span><span class="sr-only">Left or right arrow</span> to move, Shift for bigger steps</li>
+              <li>Enter for details</li>
+            </ul>
           </div>
-          <div class="actions">
-            <button id="add-block" class="button primary" type="button"><span aria-hidden="true">+</span> Add block</button>
-            <button id="reset-demo" class="button secondary" type="button">Reset demo</button>
+          <div class="workbench-controls">
+            <div class="settings">
+              <label class="setting"><input type="checkbox" class="clock-times"> Show clock times</label>
+              <label class="setting"><input id="live-clock" type="checkbox"> Live clock</label>
+            </div>
+            <div class="actions">
+              <button id="add-block" class="button primary" type="button"><span aria-hidden="true">+</span> Add block</button>
+              <button id="reset-demo" class="button secondary" type="button">Reset demo</button>
+            </div>
           </div>
         </div>
         <p id="scroll-hint" class="scroll-hint" hidden>Scroll sideways to see the full ruler.</p>
@@ -109,17 +110,14 @@
         <div class="workbench-footer">
           <div id="edit-fit" class="fit"></div>
           <ul class="legend" role="list" aria-label="Ruler legend">
-            <li><span class="swatch" aria-hidden="true"></span> Activity</li>
-            <li><span class="swatch hatch" aria-hidden="true"></span> Time before and after</li>
+            <li><span class="swatch hatch" aria-hidden="true"></span> Prep · travel · rest</li>
           </ul>
         </div>
       </section>
 
       <section class="selection" id="selection" aria-labelledby="selected-name" hidden>
-        <div class="selection-header">
-          <p>Selected block</p>
-          <h2 id="selected-name"></h2>
-        </div>
+        <p>Selected block</p>
+        <h2 id="selected-name"></h2>
         <div class="selection-actions">
           <div class="actions">
             <button id="earlier" class="button secondary" type="button"><span aria-hidden="true">←</span> Earlier</button>
@@ -127,7 +125,7 @@
             <button id="edit-block" class="button secondary" type="button" aria-haspopup="dialog">Edit details</button>
           </div>
           <details id="order-controls">
-            <summary>Change block order</summary>
+            <summary class="secondary">Change block order</summary>
             <div class="actions">
               <button id="place-before" class="button secondary" type="button">Place before previous</button>
               <button id="place-after" class="button secondary" type="button">Place after next</button>

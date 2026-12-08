@@ -8,7 +8,7 @@
   const {
     WINDOW_MINUTES, DEMO_START, SMALL_STEP, LARGE_STEP, LENGTHS, BUFFERS,
     demoBlocks, blockLength, blockEnd, arrangeBlocks, moveBlock, swapBlock,
-    fitsOnRuler, summarizeBlocks,
+    fitsOnRuler, summarizeBlocks, findFreeTime,
   } = PlannerModel;
 
   const byId = (id) => document.getElementById(id);
@@ -22,7 +22,6 @@
   const lengthField = form.elements.namedItem("length");
   const beforeField = form.elements.namedItem("before");
   const afterField = form.elements.namedItem("after");
-  const compareBlocks = demoBlocks();
   const state = loadState();
   let selectedId = state.blocks[0]?.id;
   let alertFrame = 0;
@@ -166,22 +165,25 @@
     const ruler = document.createElement("div");
     ruler.className = "ruler";
     ruler.innerHTML = `
-      <div class="ruler-labels" aria-hidden="true">
-        <span class="overflow-label" hidden>Overflow</span>
-        <span class="now-tag" hidden>Now</span>
+      <div class="ruler-labels" aria-hidden="true" ${interactive ? "" : "hidden"}>
+        <span class="now-tag">Now</span>
       </div>
       <div class="ruler-bed">
         <div class="overflow-zone" aria-hidden="true"></div>
         <div class="ticks" aria-hidden="true"></div>
         <div class="end-line" aria-hidden="true"></div>
-        <ol class="block-list" role="list" aria-label="Blocks in ruler order"></ol>
         <div class="now-line" aria-hidden="true" hidden></div>
-        <p class="empty-ruler" hidden>No blocks on the ruler. Use Add block to begin.</p>
+        <ol class="block-list" role="list" aria-label="Blocks in ruler order"></ol>
+        <p class="empty-ruler" hidden>${interactive ? "No blocks on the ruler. Use Add block to begin." : "No blocks on the ruler."}</p>
       </div>
-      <div class="ruler-axis" aria-hidden="true"><span>Start</span><span class="end-label">End</span></div>
+      <div class="ruler-axis" aria-hidden="true"><span>${interactive ? "Start" : "Now"}</span><span class="end-label">4 hours</span></div>
       <div class="ruler-times" aria-label="Clock times" hidden></div>
+      <div class="ruler-range" hidden>
+        <span class="range-line" aria-hidden="true"></span>
+        <span class="range-label"></span>
+      </div>
       <div class="block-labels" aria-hidden="true" hidden></div>
-      <span class="sr-only now-description"></span>`;
+      ${interactive ? '<span class="sr-only now-description"></span>' : ""}`;
     const find = (selector) => ruler.querySelector(selector);
     const ticks = [];
     for (let i = 1; i < 16; i++) {
@@ -194,9 +196,9 @@
     return {
       ruler, host, interactive, ticks,
       bed: find(".ruler-bed"), labels: find(".block-labels"),
-      list: find(".block-list"), overflow: find(".overflow-label"),
+      list: find(".block-list"), range: find(".ruler-range"), rangeLabel: find(".range-label"),
       empty: find(".empty-ruler"), times: find(".ruler-times"),
-      nowTag: find(".now-tag"), nowLine: find(".now-line"), nowDescription: find(".now-description"),
+      nowLine: find(".now-line"), nowDescription: find(".now-description"),
       slots: [], span: MINIMUM_SPAN, tracksReady: false,
     };
   }
@@ -303,21 +305,34 @@
     view.times.replaceChildren(...markers);
   }
 
-  function paintRuler(view, blocks) {
+  function paintRange(view, overflow, freeTime) {
+    const range = overflow ? { start: WINDOW_MINUTES, end: WINDOW_MINUTES + overflow } : freeTime;
+    view.range.hidden = !range;
+    if (!range) return;
+    view.range.style.setProperty("--range-start", percent(range.start, view.span));
+    view.range.style.setProperty("--range-width", percent(range.end - range.start, view.span));
+    view.range.style.setProperty("--range-center", percent((range.start + range.end) / 2, view.span));
+    view.rangeLabel.textContent = overflow ? "Overflow" : "Free time";
+  }
+
+  function paintRuler(view, blocks, freeTime = null) {
     const summary = summarizeBlocks(blocks);
     const span = Math.max(MINIMUM_SPAN, WINDOW_MINUTES + summary.overflow + 10);
     if (span !== view.span || !view.tracksReady) {
       view.span = span;
       view.tracksReady = true;
       view.ruler.style.setProperty("--window-end", percent(WINDOW_MINUTES, span));
-      view.ruler.style.setProperty("--track-width", percent(span, MINIMUM_SPAN));
-      view.ruler.style.setProperty("--track-minimum", `${RULER_MIN_WIDTH * span / MINIMUM_SPAN}px`);
+      if (view.interactive) {
+        view.ruler.style.setProperty("--track-width", percent(span, MINIMUM_SPAN));
+        view.ruler.style.setProperty("--track-minimum", `${RULER_MIN_WIDTH * span / MINIMUM_SPAN}px`);
+      }
       view.ticks.forEach((tick, index) => {
         tick.style.setProperty("--at", percent((index + 1) * WINDOW_MINUTES / 16, span));
       });
       paintClockTimes(view, view.interactive ? state.liveStart : null);
     }
-    view.overflow.hidden = !summary.overflow;
+    view.ruler.toggleAttribute("data-overflow", summary.overflow > 0);
+    paintRange(view, summary.overflow, freeTime);
     view.empty.hidden = blocks.length !== 0;
     if (view.slots.length !== blocks.length || view.slots.some((slot, i) => slot.id !== blocks[i].id)) {
       view.slots = blocks.map((block) => createSlot(block, view.interactive));
@@ -328,8 +343,10 @@
     blocks.forEach((block, i) => {
       const slot = view.slots[i];
       const total = blockLength(block);
+      const fits = fitsOnRuler(block);
       slot.item.style.setProperty("--start", percent(block.start, span));
       slot.item.style.setProperty("--length", percent(total, span));
+      slot.shape.toggleAttribute("data-overflow", !fits);
       slot.pads[0].style.setProperty("--slice", percent(block.before, total));
       slot.pads[1].style.setProperty("--slice", percent(block.after, total));
       if (slot.name.textContent !== block.name) {
@@ -342,7 +359,7 @@
         `${presetFor(BUFFERS, block.before)} time before`,
         `${presetFor(BUFFERS, block.after)} time after`,
       ];
-      const description = `${details.join(", ")}. ${locationWords(block.start)} ${fitsOnRuler(block) ? "Fits." : "Runs past the end."}`;
+      const description = `${details.join(", ")}. ${locationWords(block.start)} ${fits ? "Fits." : "Runs past the end."}`;
       if (slot.description.textContent !== description) slot.description.textContent = description;
     });
     if (view.interactive) paintNow();
@@ -357,12 +374,11 @@
     target.dataset.pattern = fitPattern;
     const label = document.createElement("span");
     label.className = "fit-label";
-    label.textContent = blocks.length ? "Blocks that fit" : "No blocks yet";
+    label.textContent = blocks.length ? `${fitCount} of ${blocks.length} ${blocks.length === 1 ? "plan fits" : "plans fit"}` : "No blocks yet";
     if (!blocks.length) {
       target.replaceChildren(label);
       return;
     }
-    label.setAttribute("aria-hidden", "true");
     const dots = document.createElement("span");
     dots.className = "fit-dots";
     dots.setAttribute("aria-hidden", "true");
@@ -372,14 +388,11 @@
       dot.toggleAttribute("data-fit", fitsOnRuler(block));
       return dot;
     }));
-    const accessible = document.createElement("span");
-    accessible.className = "sr-only";
-    accessible.textContent = `${fitCount} of ${blocks.length} blocks fit.`;
-    target.replaceChildren(label, dots, accessible);
+    target.replaceChildren(dots, label);
   }
 
   function paintCalendar() {
-    byId("calendar-list").replaceChildren(...compareBlocks.map((block) => {
+    byId("calendar-list").replaceChildren(...demoBlocks().map((block) => {
       const li = document.createElement("li");
       const time = document.createElement("time");
       time.dateTime = clockAt(block.start + block.before);
@@ -391,11 +404,29 @@
     }));
   }
 
+  function paintCompare() {
+    const overflowing = state.blocks.filter((block) => !fitsOnRuler(block));
+    const caption = byId("compare-caption");
+    const conclusion = byId("compare-conclusion");
+    const freeTime = overflowing.length ? null : findFreeTime(state.blocks);
+    if (overflowing.length) {
+      const names = new Intl.ListFormat("en").format(overflowing.map((block) => block.name));
+      conclusion.textContent = "Doesn't fit";
+      caption.textContent = `${names} ${overflowing.length === 1 ? "runs" : "run"} past the end.`;
+    } else {
+      conclusion.textContent = freeTime ? "Fits — with free time left" : "Fits";
+      caption.textContent = "";
+    }
+    caption.hidden = !overflowing.length;
+    byId("fix-it-label").textContent = overflowing.length ? "Fix it on the ruler" : "Rearrange on the ruler";
+    paintRuler(compareView, state.blocks, freeTime);
+    paintFit("compare-fit", state.blocks);
+  }
+
   function paintNow() {
     const minutes = state.liveStart === null ? 0
       : Math.min(WINDOW_MINUTES, Math.max(0, (Date.now() - state.liveStart) / 60000));
     editView.ruler.style.setProperty("--now", percent(minutes, editView.span));
-    editView.nowTag.hidden = false;
     editView.nowLine.hidden = false;
     const description = `Now. ${locationWords(minutes)}`;
     if (editView.nowDescription.textContent !== description) editView.nowDescription.textContent = description;
@@ -452,6 +483,7 @@
 
   function changeView(name) {
     if (drag) endDrag(false);
+    if (name === "compare") paintCompare();
     for (const panel of ["compare", "rearrange"]) {
       const current = panel === name;
       byId(panel).hidden = !current;
@@ -730,8 +762,7 @@
 
   setupAppearance();
   paintCalendar();
-  paintRuler(compareView, compareBlocks);
-  paintFit("compare-fit", compareBlocks);
+  paintCompare();
   paintSettings();
   scheduleClock();
   paintEditor();

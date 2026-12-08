@@ -4,7 +4,7 @@ import model from "../model.js";
 
 const {
   WINDOW_MINUTES, DEMO_START, LARGE_STEP, demoBlocks, blockLength, blockEnd,
-  arrangeBlocks, moveBlock, swapBlock, fitsOnRuler, summarizeBlocks,
+  arrangeBlocks, moveBlock, swapBlock, fitsOnRuler, summarizeBlocks, findFreeTime,
 } = model;
 
 const sample = (id, start, length = 25, before = 5, after = 5) => ({
@@ -30,6 +30,17 @@ test("moving Submit one large step earlier makes the full demo fit", () => {
   const moved = moveBlock(blocks, "submit", blocks.at(-1).start - LARGE_STEP);
   assert.deepEqual(starts(moved), [0, 95, 150, 205]);
   assert.deepEqual(summarizeBlocks(moved), { fitCount: 4, overflow: 0 });
+  assert.deepEqual(findFreeTime(moved), { start: 75, end: 95 });
+});
+
+test("free time uses the gap at the end when the last block ends early", () => {
+  assert.deepEqual(findFreeTime([sample("a", 200)]), { start: 235, end: WINDOW_MINUTES });
+});
+
+test("free time covers the whole empty ruler and disappears when all time is booked", () => {
+  assert.deepEqual(findFreeTime([]), { start: 0, end: WINDOW_MINUTES });
+  const full = [0, 60, 120, 180].map((start) => sample(String(start), start, 40, 10, 10));
+  assert.equal(findFreeTime(full), null);
 });
 
 test("block size and end include both buffers", () => {
