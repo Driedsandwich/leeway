@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="A visual four-hour planner that keeps preparation, travel, and rest attached to your plans.">
-  <title>Visual time planner</title>
+  <title data-subtitle="See your next hours as length, not numbers.">Leeway — see your next hours as length</title>
   <link rel="stylesheet" href="style.css">
   <script defer src="model.js"></script>
   <script defer src="app.js"></script>
@@ -13,11 +13,25 @@
   <a class="skip-link" href="#main-content">Skip to planner</a>
   <header class="site-header">
     <div class="shell header-inner">
-      <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="product-name"></span></div>
-      <nav class="view-switch" aria-label="Planner views">
-        <button id="show-compare" type="button" aria-controls="compare" aria-current="page">Compare</button>
-        <button id="show-rearrange" type="button" aria-controls="rearrange">Rearrange</button>
-      </nav>
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <div class="brand-text">
+          <span id="product-name"></span>
+          <p id="product-subtitle"></p>
+        </div>
+      </div>
+      <div class="header-controls">
+        <nav class="view-switch" aria-label="Planner views">
+          <button id="show-compare" type="button" aria-controls="compare" aria-current="page">Compare</button>
+          <button id="show-rearrange" type="button" aria-controls="rearrange">Rearrange</button>
+        </nav>
+        <fieldset class="appearance">
+          <legend>Appearance</legend>
+          <label><input type="radio" name="appearance" value="ruler" checked> Ruler</label>
+          <label><input type="radio" name="appearance" value="night"> Night</label>
+          <label><input type="radio" name="appearance" value="high-contrast"> High contrast</label>
+        </fieldset>
+      </div>
     </div>
   </header>
 
@@ -40,6 +54,7 @@
             <h2 id="calendar-heading">Before <span>— your calendar</span></h2>
           </header>
           <ol id="calendar-list" class="calendar-list" role="list"></ol>
+          <p class="calendar-caption">Looks fine on paper?</p>
         </article>
         <article class="card comparison-ruler" aria-labelledby="after-heading">
           <header class="card-heading">

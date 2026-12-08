@@ -1,8 +1,8 @@
 "use strict";
 
 (() => {
-  const APP_NAME = "Working title";
   const STORAGE_KEY = "visual-time-planner-v1";
+  const THEME_KEY = "leeway-theme";
   const MINIMUM_SPAN = 285;
   const RULER_MIN_WIDTH = 630;
   const {
@@ -13,6 +13,7 @@
 
   const byId = (id) => document.getElementById(id);
   const timesToggles = [...document.querySelectorAll(".clock-times")];
+  const themeToggles = [...document.querySelectorAll('input[name="appearance"]')];
   const liveToggle = byId("live-clock");
   const scroller = byId("ruler-scroll");
   const form = byId("block-form");
@@ -31,17 +32,60 @@
   let idCounter = 0;
   let drag;
   let autoScrollFrame = 0;
+  let labelFrame = 0;
 
-  document.title = APP_NAME;
-  byId("product-name").textContent = APP_NAME;
+  const branding = document.querySelector("title");
+  byId("product-name").textContent = branding.textContent.split(" — ")[0];
+  byId("product-subtitle").textContent = branding.dataset.subtitle;
   const compareView = createRuler(byId("compare-ruler"), false);
   const editView = createRuler(byId("edit-ruler"), true);
   const scrollHint = byId("scroll-hint");
   const resizeObserver = new ResizeObserver(() => {
     scrollHint.hidden = !scroller.clientWidth || scroller.scrollWidth <= scroller.clientWidth;
+    scheduleBlockLabels();
   });
   resizeObserver.observe(scroller);
-  resizeObserver.observe(editView.ruler);
+  resizeObserver.observe(compareView.bed);
+  resizeObserver.observe(editView.bed);
+
+  function setupAppearance() {
+    const contrast = matchMedia("(prefers-contrast: more)");
+    const dark = matchMedia("(prefers-color-scheme: dark)");
+    let chosen;
+    try {
+      chosen = localStorage.getItem(THEME_KEY);
+    } catch {
+      // Use the system preference when storage is unavailable.
+    }
+    if (!themeToggles.some((toggle) => toggle.value === chosen)) chosen = null;
+
+    function applyTheme() {
+      const theme = chosen ?? (contrast.matches ? "high-contrast" : dark.matches ? "night" : "ruler");
+      document.documentElement.dataset.theme = theme;
+      themeToggles.forEach((toggle) => { toggle.checked = toggle.value === theme; });
+      scheduleBlockLabels();
+    }
+
+    function chooseTheme(event) {
+      const toggle = event.currentTarget;
+      if (!toggle.checked || chosen === toggle.value) return;
+      chosen = toggle.value;
+      applyTheme();
+      try {
+        localStorage.setItem(THEME_KEY, chosen);
+      } catch {
+        // Keep the selected appearance for this visit.
+      }
+    }
+
+    for (const toggle of themeToggles) {
+      toggle.addEventListener("click", chooseTheme);
+      toggle.addEventListener("change", chooseTheme);
+    }
+    contrast.addEventListener("change", applyTheme);
+    dark.addEventListener("change", applyTheme);
+    applyTheme();
+  }
 
   function newClockStart() {
     return Math.floor(Date.now() / 60000) * 60000;
@@ -136,18 +180,20 @@
       </div>
       <div class="ruler-axis" aria-hidden="true"><span>Start</span><span class="end-label">End</span></div>
       <div class="ruler-times" aria-label="Clock times" hidden></div>
+      <div class="block-labels" aria-hidden="true" hidden></div>
       <span class="sr-only now-description"></span>`;
     const find = (selector) => ruler.querySelector(selector);
     const ticks = [];
     for (let i = 1; i < 16; i++) {
       const tick = document.createElement("span");
-      tick.className = i % 4 === 0 ? "scale-tick major" : "scale-tick";
+      tick.className = i % 4 === 0 ? "scale-tick major" : i % 2 === 0 ? "scale-tick medium" : "scale-tick";
       ticks.push(tick);
     }
     find(".ticks").append(...ticks);
     host.append(ruler);
     return {
-      ruler, interactive, ticks,
+      ruler, host, interactive, ticks,
+      bed: find(".ruler-bed"), labels: find(".block-labels"),
       list: find(".block-list"), overflow: find(".overflow-label"),
       empty: find(".empty-ruler"), times: find(".ruler-times"),
       nowTag: find(".now-tag"), nowLine: find(".now-line"), nowDescription: find(".now-description"),
@@ -164,20 +210,75 @@
       shape.type = "button";
       shape.dataset.blockId = block.id;
       shape.setAttribute("aria-keyshortcuts", "ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight Enter");
-      shape.setAttribute("aria-describedby", `description-${block.id}`);
+    } else {
+      shape.setAttribute("role", "img");
     }
     shape.innerHTML = `
       <span class="hatch" aria-hidden="true"></span>
       <span class="block-body"><span class="block-name"></span></span>
       <span class="hatch" aria-hidden="true"></span>`;
     const description = document.createElement("span");
-    description.className = "sr-only";
+    description.hidden = true;
     description.id = `description-${interactive ? "" : "compare-"}${block.id}`;
+    shape.setAttribute("aria-describedby", description.id);
     item.append(shape, description);
+    const label = document.createElement("span");
+    label.className = "block-label";
+    label.hidden = true;
     return {
-      id: block.id, item, shape, description, name: shape.querySelector(".block-name"),
+      id: block.id, item, shape, description, label, name: shape.querySelector(".block-name"),
       pads: shape.querySelectorAll(".hatch"),
     };
+  }
+
+  function scheduleBlockLabels() {
+    if (labelFrame) return;
+    labelFrame = requestAnimationFrame(() => {
+      labelFrame = 0;
+      layoutBlockLabels(compareView);
+      layoutBlockLabels(editView);
+    });
+  }
+
+  function layoutBlockLabels(view) {
+    const width = view.ruler.clientWidth;
+    if (!width) return;
+    const clipped = view.slots.filter(({ name }) => name.scrollWidth > name.clientWidth);
+    const visibleLabels = new Set(clipped.map(({ label }) => label));
+    for (const { label } of view.slots) label.hidden = !visibleLabels.has(label);
+    view.labels.hidden = !clipped.length;
+    if (!clipped.length) return;
+
+    view.labels.style.setProperty("--label-limit", `${Math.min(width, view.host.clientWidth)}px`);
+    const positions = clipped.map(({ item, label }) => {
+      const center = view.bed.clientLeft + item.offsetLeft + item.offsetWidth / 2;
+      const left = Math.max(0, Math.min(center - label.offsetWidth / 2, width - label.offsetWidth));
+      return { label, left, right: left + label.offsetWidth, height: label.offsetHeight };
+    }).sort((a, b) => a.left - b.left);
+
+    // Place each label in the first row with room, keeping it under its block when possible.
+    const gap = 6;
+    const rows = [];
+    for (const position of positions) {
+      let row = rows.find((entry) => position.left >= entry.right + gap);
+      if (!row) {
+        row = { right: 0, height: 0, positions: [] };
+        rows.push(row);
+      }
+      row.right = position.right;
+      row.height = Math.max(row.height, position.height);
+      row.positions.push(position);
+    }
+
+    let top = 0;
+    for (const row of rows) {
+      for (const { label, left } of row.positions) {
+        label.style.left = `${left}px`;
+        label.style.top = `${top}px`;
+      }
+      top += row.height + gap;
+    }
+    view.labels.style.height = `${top - gap}px`;
   }
 
   function percent(minutes, span) {
@@ -221,6 +322,7 @@
     if (view.slots.length !== blocks.length || view.slots.some((slot, i) => slot.id !== blocks[i].id)) {
       view.slots = blocks.map((block) => createSlot(block, view.interactive));
       view.list.replaceChildren(...view.slots.map((slot) => slot.item));
+      view.labels.replaceChildren(...view.slots.map((slot) => slot.label));
     }
 
     blocks.forEach((block, i) => {
@@ -230,7 +332,11 @@
       slot.item.style.setProperty("--length", percent(total, span));
       slot.pads[0].style.setProperty("--slice", percent(block.before, total));
       slot.pads[1].style.setProperty("--slice", percent(block.after, total));
-      if (slot.name.textContent !== block.name) slot.name.textContent = block.name;
+      if (slot.name.textContent !== block.name) {
+        slot.name.textContent = block.name;
+        slot.label.textContent = block.name;
+        slot.shape.setAttribute("aria-label", block.name);
+      }
       const details = [
         `${presetFor(LENGTHS, block.length)} activity`,
         `${presetFor(BUFFERS, block.before)} time before`,
@@ -240,6 +346,7 @@
       if (slot.description.textContent !== description) slot.description.textContent = description;
     });
     if (view.interactive) paintNow();
+    scheduleBlockLabels();
   }
 
   function paintFit(id, blocks) {
@@ -274,20 +381,12 @@
   function paintCalendar() {
     byId("calendar-list").replaceChildren(...compareBlocks.map((block) => {
       const li = document.createElement("li");
-      if (state.showTimes) {
-        const time = document.createElement("time");
-        time.dateTime = clockAt(block.start + block.before);
-        time.textContent = time.dateTime;
-        li.append(time);
-      } else {
-        const dot = document.createElement("span");
-        dot.className = "calendar-dot";
-        dot.setAttribute("aria-hidden", "true");
-        li.append(dot);
-      }
+      const time = document.createElement("time");
+      time.dateTime = clockAt(block.start + block.before);
+      time.textContent = time.dateTime;
       const name = document.createElement("span");
       name.textContent = block.name;
-      li.append(name);
+      li.append(time, " ", name);
       return li;
     }));
   }
@@ -325,7 +424,6 @@
   function paintSettings() {
     timesToggles.forEach((toggle) => { toggle.checked = state.showTimes; });
     liveToggle.checked = state.liveStart !== null;
-    paintCalendar();
     paintClockTimes(compareView, null);
     paintClockTimes(editView, state.liveStart);
   }
@@ -630,6 +728,8 @@
     if (event.key === "Escape" && drag) endDrag(false);
   });
 
+  setupAppearance();
+  paintCalendar();
   paintRuler(compareView, compareBlocks);
   paintFit("compare-fit", compareBlocks);
   paintSettings();
