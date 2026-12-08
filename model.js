@@ -87,18 +87,18 @@ const PlannerModel = (() => {
     };
   }
 
-  // With all blocks in order and within the window, prefer the gap at the end.
+  // Blocks are in ruler order and their buffers are included in the occupied time.
   function findFreeTime(blocks) {
+    const gaps = [];
     let end = 0;
-    let largestGap = null;
     for (const block of blocks) {
-      const gap = block.start - end;
-      if (gap > (largestGap ? largestGap.end - largestGap.start : 0)) {
-        largestGap = { start: end, end: block.start };
-      }
-      end = blockEnd(block);
+      const start = Math.min(block.start, WINDOW_MINUTES);
+      if (start > end) gaps.push({ start: end, end: start });
+      end = Math.max(end, blockEnd(block));
+      if (end >= WINDOW_MINUTES) break;
     }
-    return end < WINDOW_MINUTES ? { start: end, end: WINDOW_MINUTES } : largestGap;
+    if (end < WINDOW_MINUTES) gaps.push({ start: end, end: WINDOW_MINUTES });
+    return gaps;
   }
 
   return {

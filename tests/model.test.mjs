@@ -30,17 +30,24 @@ test("moving Submit one large step earlier makes the full demo fit", () => {
   const moved = moveBlock(blocks, "submit", blocks.at(-1).start - LARGE_STEP);
   assert.deepEqual(starts(moved), [0, 95, 150, 205]);
   assert.deepEqual(summarizeBlocks(moved), { fitCount: 4, overflow: 0 });
-  assert.deepEqual(findFreeTime(moved), { start: 75, end: 95 });
+  assert.deepEqual(findFreeTime(moved), [{ start: 75, end: 95 }, { start: 135, end: 150 }]);
 });
 
-test("free time uses the gap at the end when the last block ends early", () => {
-  assert.deepEqual(findFreeTime([sample("a", 200)]), { start: 235, end: WINDOW_MINUTES });
+test("free time includes the leading, interior, and trailing gaps in ruler order", () => {
+  const blocks = [sample("a", 5), sample("b", 48), sample("c", 83), sample("d", 202)];
+  assert.deepEqual(findFreeTime(blocks), [
+    { start: 0, end: 5 }, { start: 40, end: 48 }, { start: 118, end: 202 }, { start: 237, end: 240 },
+  ]);
+});
+
+test("free time stops at four hours even when a block starts beyond the ruler", () => {
+  assert.deepEqual(findFreeTime([sample("a", 0), sample("b", 245)]), [{ start: 35, end: WINDOW_MINUTES }]);
 });
 
 test("free time covers the whole empty ruler and disappears when all time is booked", () => {
-  assert.deepEqual(findFreeTime([]), { start: 0, end: WINDOW_MINUTES });
+  assert.deepEqual(findFreeTime([]), [{ start: 0, end: WINDOW_MINUTES }]);
   const full = [0, 60, 120, 180].map((start) => sample(String(start), start, 40, 10, 10));
-  assert.equal(findFreeTime(full), null);
+  assert.deepEqual(findFreeTime(full), []);
 });
 
 test("block size and end include both buffers", () => {
